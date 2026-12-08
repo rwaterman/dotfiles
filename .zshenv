@@ -34,6 +34,17 @@ aikido_ca="/Library/Application Support/AikidoSecurity/EndpointProtection/run/en
 [[ -f $aikido_ca ]] && export SSL_CERT_FILE="$aikido_ca"
 unset aikido_ca
 
+# Node: V8 caps the heap near 4 GB whatever the machine has; allow an eighth of RAM where that is more
+if [[ ${NODE_OPTIONS-} != *max-old-space-size* ]]; then
+  if [[ $OSTYPE == darwin* ]]; then
+    node_heap_mb=$(( $(sysctl -n hw.memsize) / 8388608 ))
+  else
+    node_heap_mb=$(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 8192 ))
+  fi
+  (( node_heap_mb > 4096 )) && export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=$node_heap_mb"
+  unset node_heap_mb
+fi
+
 # PATH
 typeset -U path
 path=($HOME/.local/bin $path)
