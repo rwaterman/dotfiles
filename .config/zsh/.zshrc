@@ -84,10 +84,6 @@ elif is_linux; then
   export CXXFLAGS="${CXXFLAGS:--O3 -march=native}"
 fi
 
-# Python / pyenv
-export PYTHON_CONFIGURE_OPTS="--enable-shared --enable-optimizations --with-lto"
-have pyenv && eval "$(pyenv init -)"
-
 # GitHub CLI: expose token for tools that read GITHUB_PERSONAL_ACCESS_TOKEN (e.g. Claude Code's GitHub MCP plugin)
 have gh && export GITHUB_PERSONAL_ACCESS_TOKEN="$(gh auth token 2>/dev/null)"
 
@@ -154,3 +150,7 @@ export NVM_DIR="$HOME/.config/nvm"
 export HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1
 # /etc/zprofile path_helper moves system dirs ahead of the Homebrew entries set in .zshenv
 is_macos && path=(/opt/homebrew/opt/curl/bin /opt/homebrew/bin /opt/homebrew/sbin $path)
+
+# Python / pyenv: initialised after the Homebrew PATH line above so pyenv shims win over Homebrew's python
+export PYTHON_CONFIGURE_OPTS="--enable-shared --enable-optimizations --with-lto"
+have pyenv && eval "$(pyenv init -)"
