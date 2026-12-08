@@ -34,6 +34,18 @@ aikido_ca="/Library/Application Support/AikidoSecurity/EndpointProtection/run/en
 [[ -f $aikido_ca ]] && export SSL_CERT_FILE="$aikido_ca"
 unset aikido_ca
 
+# Node: a Node process runs out of memory at about 4 GB of heap by default, even on a machine with far more RAM.
+# Raise that limit to 1/8 of RAM (16 GB on a 128 GB machine). Machines with 32 GB or less keep the default.
+if [[ ${NODE_OPTIONS-} != *max-old-space-size* ]]; then
+  if [[ $OSTYPE == darwin* ]]; then
+    node_heap_mb=$(( $(sysctl -n hw.memsize) / 8388608 ))
+  else
+    node_heap_mb=$(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 8192 ))
+  fi
+  (( node_heap_mb > 4096 )) && export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=$node_heap_mb"
+  unset node_heap_mb
+fi
+
 # PATH
 typeset -U path
 path=($HOME/.local/bin $path)
