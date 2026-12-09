@@ -28,6 +28,10 @@ export AWS_PAGER="" # Prevents LLMs from freezing due to AWS built-in pagination
 #
 # TLS: Needed for running some Python tools locally 
 [[ -f /etc/ssl/cert.pem ]] && export SSL_CERT_FILE="/etc/ssl/cert.pem"
+# TLS: Aikido Device Protection inspects TLS through a local CA; Node and npm need its bundle
+aikido_node_ca="/Library/Application Support/AikidoSecurity/EndpointProtection/run/endpoint-protection-node-combined-ca.pem"
+[[ -f $aikido_node_ca ]] && export NODE_EXTRA_CA_CERTS="$aikido_node_ca"
+unset aikido_node_ca
 
 # TLS: Aikido Device Protection inspects TLS through a local CA; uv and Python need its bundle, which also holds the system roots
 aikido_ca="/Library/Application Support/AikidoSecurity/EndpointProtection/run/endpoint-protection-openssl-combined-ca.pem"
