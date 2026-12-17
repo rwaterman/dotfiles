@@ -54,3 +54,5 @@ fi
 typeset -U path
 path=($HOME/.local/bin $path)
 [[ $OSTYPE == darwin* ]] && path=(/opt/homebrew/bin /opt/homebrew/sbin $path)
+# Rust: rustup's env file puts ~/.cargo/bin on PATH; machines without Rust skip it
+[[ -f $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
