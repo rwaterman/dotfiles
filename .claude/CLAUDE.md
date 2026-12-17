@@ -210,6 +210,6 @@ When a workspace has `CLAUDE.md`, `AGENTS.md`, or `memory/`, use them as context
 
 ## Connectors And External Tools
 
-- Prefer authenticated connectors and CLIs. When a browser is needed, use my existing signed-in Safari session first, then my existing signed-in Chrome session. If neither is accessible, ask how to proceed. Use the Codex built-in browser or a fresh browser profile only if I explicitly request it.
+- Prefer authenticated connectors and CLIs. When a browser is needed, use my existing signed-in Safari session first, then my existing signed-in Chrome session. If neither is accessible, ask how to proceed. Use a built-in browser or a fresh browser profile only if I explicitly request it.
 - If a connector is unavailable, continue with local files, CLI tools, pasted context, or a clear note about what could not be verified.
 - Do not fabricate access to external systems.
