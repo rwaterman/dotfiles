@@ -1,0 +1,455 @@
+#!/usr/bin/env bash
+# git-account — switch between git identities (name, email, SSH key, gh login).
+#
+# Because it is named git-account and lives on your PATH, git exposes it as a
+# subcommand:   git account use work
+#
+# Layout (created on first run):
+#   ~/.config/git-account/profiles/<name>.gitconfig   one file per account
+#   ~/.config/git-account/active.gitconfig            symlink -> active profile
+#   ~/.gitconfig gets:  [include] path = ~/.config/git-account/active.gitconfig
+#
+# Written for the bash 3.2 that ships with macOS; also runs on Linux.
+
+# shellcheck disable=SC2088  # literal ~ paths are intentional (git expands them)
+set -euo pipefail
+
+VERSION="1.0.0"
+ROOT="${GIT_ACCOUNT_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/git-account}"
+PROFILES="$ROOT/profiles"
+ACTIVE="$ROOT/active.gitconfig"
+SECTION="gitaccount"            # custom keys in profile files: gitaccount.ghuser, .sshkey, .host
+
+if [ -t 1 ]; then
+  B=$'\033[1m'; D=$'\033[2m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[0m'
+else
+  B=""; D=""; G=""; Y=""; R=""
+fi
+
+die()  { printf '%s\n' "git-account: $*" >&2; exit 1; }
+warn() { printf '%s\n' "${Y}warning:${R} $*" >&2; }
+ok()   { printf '%s\n' "${G}✓${R} $*"; }
+
+# ---------- helpers ----------------------------------------------------------
+
+tildify() {
+  case "$1" in
+    "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;;
+    *)         printf '%s' "$1" ;;
+  esac
+}
+
+expand_tilde() {
+  case "$1" in
+    "~")    printf '%s' "$HOME" ;;
+    "~/"*)  printf '%s/%s' "$HOME" "${1#"~/"}" ;;
+    *)      printf '%s' "$1" ;;
+  esac
+}
+
+profile_file() { printf '%s/%s.gitconfig' "$PROFILES" "$1"; }
+pget() { git config --file "$(profile_file "$1")" --get "$2" 2>/dev/null || true; }
+pset() { git config --file "$(profile_file "$1")" "$2" "$3"; }
+
+valid_name() {
+  [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid profile name '$1' (letters, digits, . _ - only)"
+}
+
+require_profile() {
+  valid_name "$1"
+  [ -f "$(profile_file "$1")" ] || die "no profile named '$1' (see: git account list)"
+}
+
+has_profiles() {
+  local f
+  for f in "$PROFILES"/*.gitconfig; do [ -e "$f" ] && return 0; done
+  return 1
+}
+
+profile_names() {
+  local f n
+  for f in "$PROFILES"/*.gitconfig; do
+    [ -e "$f" ] || continue
+    n="${f##*/}"; printf '%s\n' "${n%.gitconfig}"
+  done
+}
+
+active_name() {
+  local t
+  [ -L "$ACTIVE" ] || return 0
+  t="$(readlink "$ACTIVE")"; t="${t##*/}"
+  printf '%s' "${t%.gitconfig}"
+}
+
+# Name of the profile a config file path belongs to (empty if not one of ours).
+profile_of_path() {
+  local p; p="$(expand_tilde "$1")"
+  case "$p" in
+    "$PROFILES"/*.gitconfig) p="${p##*/}"; printf '%s' "${p%.gitconfig}" ;;
+    "$ACTIVE")               active_name ;;
+  esac
+}
+
+ask() {  # ask "Prompt" [default]  -> answer on stdout
+  local prompt="$1" def="${2:-}" ans=""
+  if [ ! -t 0 ]; then printf '%s' "$def"; return; fi
+  if [ -n "$def" ]; then prompt="$prompt [$def]"; fi
+  read -r -p "$prompt: " ans || true
+  printf '%s' "${ans:-$def}"
+}
+
+confirm() {  # confirm "Question" -> 0 for yes (default yes)
+  local a
+  [ -t 0 ] || return 0
+  read -r -p "$1 [Y/n]: " a || true
+  case "$a" in [Nn]*) return 1 ;; *) return 0 ;; esac
+}
+
+include_present() {
+  local line
+  while IFS= read -r line; do
+    [ "$(expand_tilde "$line")" = "$ACTIVE" ] && return 0
+  done < <(git config --global --get-all include.path 2>/dev/null || true)
+  return 1
+}
+
+unset_global() {
+  local xdg="${XDG_CONFIG_HOME:-$HOME/.config}/git/config"
+  git config --global --unset-all "$1" 2>/dev/null || true
+  if [ -f "$xdg" ]; then git config --file "$xdg" --unset-all "$1" 2>/dev/null || true; fi
+}
+
+ssh_command_for() {  # build core.sshCommand for a key path as typed by the user
+  local key="$1"
+  case "$key" in
+    *" "*) printf "ssh -i '%s' -o IdentitiesOnly=yes" "$(expand_tilde "$key")" ;;
+    *)     printf 'ssh -i %s -o IdentitiesOnly=yes' "$key" ;;
+  esac
+}
+
+describe() {  # one-line "Name <email>" for a profile
+  printf '%s <%s>' "$(pget "$1" user.name)" "$(pget "$1" user.email)"
+}
+
+# ---------- commands ---------------------------------------------------------
+
+cmd_init() {
+  local name="${1:-}" uname email f key v ts
+  mkdir -p "$PROFILES"
+
+  email="$(git config --global --get user.email 2>/dev/null || true)"
+  if [ -n "$email" ] && ! has_profiles; then
+    uname="$(git config --global --get user.name 2>/dev/null || true)"
+    [ -n "$name" ] || name="$(ask "Save your current identity ($uname <$email>) as profile" "default")"
+    valid_name "$name"
+
+    ts="$(date +%Y%m%d%H%M%S)"
+    for f in "$HOME/.gitconfig" "${XDG_CONFIG_HOME:-$HOME/.config}/git/config"; do
+      if [ -f "$f" ]; then cp -p "$f" "$f.bak-git-account-$ts"; ok "backed up $(tildify "$f")"; fi
+    done
+
+    for key in user.name user.email user.signingkey core.sshCommand; do
+      v="$(git config --global --get "$key" 2>/dev/null || true)"
+      if [ -n "$v" ]; then pset "$name" "$key" "$v"; unset_global "$key"; fi
+    done
+    ln -sfn "profiles/$name.gitconfig" "$ACTIVE"
+    ok "moved your global identity into profile '${B}$name${R}' and made it active"
+  fi
+
+  if ! include_present; then
+    git config --global --add include.path "$(tildify "$ACTIVE")"
+    ok "added include of $(tildify "$ACTIVE") to your global git config"
+  fi
+}
+
+ensure_init() {
+  if [ ! -d "$PROFILES" ] || ! include_present; then cmd_init; fi
+}
+
+cmd_add() {
+  local name="" uname="" email="" key="" ghuser="" host="" keyset=0 ghset=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --name)   uname="${2:-}"; shift 2 ;;
+      --email)  email="${2:-}"; shift 2 ;;
+      --key)    key="${2:-}"; keyset=1; shift 2 ;;
+      --gh)     ghuser="${2:-}"; ghset=1; shift 2 ;;
+      --host)   host="${2:-}"; shift 2 ;;
+      -*)       die "unknown option $1" ;;
+      *)        name="$1"; shift ;;
+    esac
+  done
+  [ -n "$name" ] || die "usage: git account add <profile> [--name N] [--email E] [--key PATH] [--gh USER] [--host HOST]"
+  valid_name "$name"
+  ensure_init
+  if [ -f "$(profile_file "$name")" ]; then die "profile '$name' already exists (git account edit $name)"; fi
+
+  local cur; cur="$(active_name)"
+  [ -n "$uname" ] || uname="$(ask "Full name" "$( [ -n "$cur" ] && pget "$cur" user.name )")"
+  [ -n "$email" ] || email="$(ask "Email for commits")"
+  [ -n "$uname" ] || die "a name is required (--name)"
+  [ -n "$email" ] || die "an email is required (--email)"
+  [ "$keyset" = 1 ] || key="$(ask "SSH key for this account (- to skip)" "~/.ssh/id_ed25519_$name")"
+  if [ "$key" = "-" ]; then key=""; fi
+  [ "$ghset" = 1 ] || ghuser="$(ask "GitHub username for gh CLI switching (blank to skip)")"
+
+  : > "$(profile_file "$name")"
+  pset "$name" user.name "$uname"
+  pset "$name" user.email "$email"
+  if [ -n "$key" ]; then
+    pset "$name" core.sshCommand "$(ssh_command_for "$key")"
+    pset "$name" "$SECTION.sshkey" "$key"
+  fi
+  if [ -n "$ghuser" ]; then pset "$name" "$SECTION.ghuser" "$ghuser"; fi
+  if [ -n "$host" ]; then pset "$name" "$SECTION.host" "$host"; fi
+  ok "created profile '${B}$name${R}': $uname <$email>"
+
+  if [ -n "$key" ]; then
+    local kp; kp="$(expand_tilde "$key")"
+    if [ ! -f "$kp" ]; then
+      if [ -t 0 ] && confirm "No key at $key. Generate a new ed25519 key now?"; then
+        mkdir -p "$(dirname "$kp")"; chmod 700 "$(dirname "$kp")" 2>/dev/null || true
+        if ! ssh-keygen -t ed25519 -C "$email" -f "$kp"; then
+          warn "ssh-keygen failed; profile saved, but create the key yourself"; return 0
+        fi
+        if [ "$(uname -s)" = Darwin ]; then ssh-add --apple-use-keychain "$kp" 2>/dev/null || true; fi
+        show_pubkey "$kp" "$host"
+      else
+        warn "$key doesn't exist yet; create it with: ssh-keygen -t ed25519 -C \"$email\" -f $key"
+      fi
+    fi
+  fi
+  printf '%s\n' "Switch to it with: ${B}git account use $name${R}"
+}
+
+show_pubkey() {
+  local pub="$1.pub" host="${2:-github.com}"
+  [ -f "$pub" ] || return 0
+  printf '\n%s\n%s\n\n' "${B}Public key${R} (add it to the account on $host):" "$(cat "$pub")"
+  if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$pub"; ok "copied to clipboard"; fi
+  if [ "$host" = github.com ]; then printf '%s\n' "Add it at: https://github.com/settings/ssh/new"; fi
+}
+
+cmd_use() {
+  local name="" scope="global" f
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -l|--local|--here) scope="local"; shift ;;
+      -g|--global)       scope="global"; shift ;;
+      -*)                die "unknown option $1" ;;
+      *)                 name="$1"; shift ;;
+    esac
+  done
+  [ -n "$name" ] || die "usage: git account use <profile> [--local]"
+  require_profile "$name"
+  f="$(profile_file "$name")"
+
+  if [ "$scope" = local ]; then
+    git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+    clear_local_includes
+    git config --local --add include.path "$(tildify "$f")"
+    ok "this repo now uses '${B}$name${R}': $(describe "$name")"
+    if [ -n "$(pget "$name" "$SECTION.ghuser")" ]; then printf '%s\n' "${D}(gh CLI login is global; it was not changed)${R}"; fi
+    return 0
+  fi
+
+  ensure_init
+  ln -sfn "profiles/$name.gitconfig" "$ACTIVE"
+  ok "global git identity: '${B}$name${R}' $(describe "$name")"
+  local key; key="$(pget "$name" "$SECTION.sshkey")"
+  if [ -n "$key" ]; then ok "ssh key: $key"; fi
+  switch_gh "$name"
+
+  # Point out when the current repo overrides the global choice.
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    local origin p
+    origin="$(git config --show-origin --get user.email 2>/dev/null | cut -f1 || true)"
+    origin="${origin#file:}"
+    p="$(profile_of_path "$origin")"
+    if [ -n "$origin" ] && [ "$(expand_tilde "$origin")" != "$ACTIVE" ] && [ "$p" != "$name" ]; then
+      warn "this repo overrides it with ${p:-$(tildify "$origin")} ($(git config user.email))"
+    fi
+  fi
+}
+
+switch_gh() {
+  local name="$1" ghuser host
+  ghuser="$(pget "$name" "$SECTION.ghuser")"
+  host="$(pget "$name" "$SECTION.host")"; host="${host:-github.com}"
+  [ -n "$ghuser" ] || return 0
+  if ! command -v gh >/dev/null 2>&1; then
+    warn "gh isn't installed; skipped switching gh to $ghuser"; return 0
+  fi
+  if gh auth switch --hostname "$host" --user "$ghuser" >/dev/null 2>&1; then
+    ok "gh CLI: $ghuser@$host"
+  else
+    warn "gh couldn't switch to $ghuser. Log that account in once with: gh auth login --hostname $host"
+  fi
+}
+
+clear_local_includes() {
+  local line
+  while IFS= read -r line; do
+    if [ -n "$(profile_of_path "$line")" ]; then
+      git config --local --fixed-value --unset-all include.path "$line" 2>/dev/null \
+        || git config --local --unset-all include.path "$(printf '%s' "$line" | sed 's|[][\.*^$/]|\\&|g')"
+    fi
+  done < <(git config --local --get-all include.path 2>/dev/null || true)
+}
+
+cmd_clear() {
+  git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+  clear_local_includes
+  ok "removed this repo's account override; it follows the global/mapped account again"
+}
+
+cmd_map() {
+  local dir="${1:-}" name="${2:-}" abs
+  [ -n "$dir" ] && [ -n "$name" ] || die "usage: git account map <directory> <profile>"
+  require_profile "$name"
+  ensure_init
+  abs="$(expand_tilde "$dir")"
+  [ -d "$abs" ] || die "no such directory: $dir"
+  abs="$(cd "$abs" && pwd -P)"
+  git config --global "includeIf.gitdir:$(tildify "$abs")/.path" "$(tildify "$(profile_file "$name")")"
+  ok "repos under $(tildify "$abs")/ now use '${B}$name${R}' automatically"
+}
+
+cmd_unmap() {
+  local dir="${1:-}" abs
+  [ -n "$dir" ] || die "usage: git account unmap <directory>"
+  abs="$(expand_tilde "$dir")"
+  if [ -d "$abs" ]; then abs="$(cd "$abs" && pwd -P)"; fi
+  abs="${abs%/}"
+  git config --global --unset "includeIf.gitdir:$(tildify "$abs")/.path" 2>/dev/null \
+    || git config --global --unset "includeIf.gitdir:$abs/.path" 2>/dev/null \
+    || die "no mapping for $(tildify "$abs")"
+  ok "removed mapping for $(tildify "$abs")/"
+}
+
+print_maps() {
+  local key val dir p any=0
+  while read -r key val; do
+    p="$(profile_of_path "$val")"
+    [ -n "$p" ] || continue
+    dir="${key#includeif.gitdir:}"; dir="${dir%.path}"
+    [ "$any" = 1 ] || printf '\n%s\n' "${B}Directory mappings${R}"
+    any=1
+    printf '  %-36s -> %s\n' "$dir" "$p"
+  done < <(git config --global --get-regexp '^includeif\.gitdir.*\.path$' 2>/dev/null || true)
+}
+
+cmd_list() {
+  local cur n mark gh
+  if ! has_profiles; then printf '%s\n' "No profiles yet. Create one: git account add <name>"; return; fi
+  cur="$(active_name)"
+  printf '%s\n' "${B}Profiles${R}"
+  while IFS= read -r n; do
+    mark=" "; [ "$n" = "$cur" ] && mark="${G}*${R}"
+    gh="$(pget "$n" "$SECTION.ghuser")"
+    printf '%s %-12s %s%s\n' "$mark" "$n" "$(describe "$n")" "${gh:+  ${D}gh:$gh${R}}"
+  done < <(profile_names)
+  print_maps
+}
+
+cmd_status() {
+  local cur origin email p sshc src
+  cur="$(active_name)"
+  printf '%s %s\n' "${B}Global account:${R}" "${cur:-none}${cur:+  $(describe "$cur")}"
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    origin="$(git config --show-origin --get user.email 2>/dev/null | cut -f1 || true)"
+    origin="${origin#file:}"
+    email="$(git config --get user.email 2>/dev/null || true)"
+    p="$(profile_of_path "$origin")"
+    if [ -n "$p" ]; then src="profile $p"; else src="$(tildify "${origin:-nowhere}")"; fi
+    printf '%s %s <%s>  %s\n' "${B}This repo:${R}" "$(git config --get user.name 2>/dev/null || true)" "$email" \
+      "${D}(from $src)${R}"
+  fi
+  sshc="$(git config --get core.sshCommand 2>/dev/null || true)"
+  if [ -n "$sshc" ]; then printf '%s %s\n' "${B}SSH:${R}" "$sshc"; fi
+  if command -v gh >/dev/null 2>&1; then
+    local line
+    line="$(gh auth status --active 2>&1 | grep -m1 -i 'logged in' | sed 's/^[^A-Za-z]*//' || true)"
+    if [ -n "$line" ]; then printf '%s %s\n' "${B}gh:${R}" "$line"; fi
+  fi
+  if ! has_profiles; then printf '\n%s\n' "Get started: git account add <name>   (e.g. personal, work)"; fi
+}
+
+cmd_current() { printf '%s\n' "$(active_name)"; }
+
+cmd_test() {
+  local name="${1:-$(active_name)}" key host
+  [ -n "$name" ] || die "no active profile; usage: git account test <profile>"
+  require_profile "$name"
+  key="$(pget "$name" "$SECTION.sshkey")"
+  host="$(pget "$name" "$SECTION.host")"; host="${host:-github.com}"
+  [ -n "$key" ] || die "profile '$name' has no SSH key set"
+  printf '%s\n' "Testing $key against git@$host ..."
+  # GitHub exits 1 even on success, so judge by the message.
+  ssh -T -i "$(expand_tilde "$key")" -o IdentitiesOnly=yes -o BatchMode=yes "git@$host" 2>&1 | head -n 3 || true
+}
+
+cmd_edit() {
+  local name="${1:-$(active_name)}"
+  [ -n "$name" ] || die "usage: git account edit <profile>"
+  require_profile "$name"
+  "${VISUAL:-${EDITOR:-vi}}" "$(profile_file "$name")"
+}
+
+cmd_remove() {
+  local name="${1:-}"
+  [ -n "$name" ] || die "usage: git account remove <profile>"
+  require_profile "$name"
+  confirm "Remove profile '$name'? (SSH keys are left alone)" || { printf 'Cancelled.\n'; return; }
+  if [ "$(active_name)" = "$name" ]; then rm -f "$ACTIVE"; warn "'$name' was active; no global account is set now"; fi
+  rm -f "$(profile_file "$name")"
+  ok "removed profile '$name'"
+}
+
+cmd_help() {
+  cat <<EOF
+${B}git account${R} — switch git identities (v$VERSION)
+
+  git account                         show which account is in effect here
+  git account list                    list profiles and directory mappings
+  git account add <name>              create a profile (prompts; can generate an SSH key)
+        [--name N] [--email E] [--key PATH|-] [--gh USER] [--host HOST]
+  git account use <name>              switch globally (git identity + SSH key + gh login)
+  git account use <name> --local      use a profile for the current repo only
+  git account clear                   drop the current repo's --local override
+  git account map <dir> <name>        auto-use a profile for every repo under <dir>
+  git account unmap <dir>             remove a directory mapping
+  git account test [name]             check which GitHub user the profile's SSH key logs in as
+  git account edit [name]             open a profile in \$EDITOR
+  git account remove <name>           delete a profile
+  git account current                 print the active profile name (for prompts/scripts)
+
+Precedence: --local override > directory mapping > global account.
+Profiles live in $(tildify "$PROFILES")/
+EOF
+}
+
+main() {
+  command -v git >/dev/null 2>&1 || die "git not found"
+  local cmd="${1:-status}"
+  if [ $# -gt 0 ]; then shift; fi
+  case "$cmd" in
+    status|st)          cmd_status "$@" ;;
+    list|ls)            cmd_list "$@" ;;
+    add|new)            cmd_add "$@" ;;
+    use|switch|sw)      cmd_use "$@" ;;
+    clear|unset)        cmd_clear "$@" ;;
+    map)                cmd_map "$@" ;;
+    unmap)              cmd_unmap "$@" ;;
+    test)               cmd_test "$@" ;;
+    edit)               cmd_edit "$@" ;;
+    remove|rm|delete)   cmd_remove "$@" ;;
+    current)            cmd_current "$@" ;;
+    init)               cmd_init "$@" ;;
+    help|-h|--help)     cmd_help ;;
+    version|--version)  printf '%s\n' "$VERSION" ;;
+    *)                  if [ -f "$(profile_file "$cmd")" ]; then cmd_use "$cmd" "$@"; else die "unknown command '$cmd' (git account help)"; fi ;;
+  esac
+}
+
+main "$@"
