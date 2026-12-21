@@ -1,12 +1,13 @@
 .idea/
 .DS_Store
 
-# Ignore .config except nvim, ghostty, and github-copilot
+# Ignore .config except the tools listed below
 .config/*
 !.config/nvim
 !.config/emacs
 !.config/zsh
 !.config/ghostty
+!.config/oh-my-posh
 .config/ghostty/shaders
 
 .claude/plugins/
