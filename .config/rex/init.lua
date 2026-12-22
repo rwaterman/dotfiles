@@ -1,0 +1,9 @@
+-- Natural text editing, ported from .config/ghostty/config
+rex.bind("alt+left", "pane.send_key", { key = "alt+b" })
+rex.bind("alt+right", "pane.send_key", { key = "alt+f" })
+rex.bind("cmd+left", "pane.send_key", { key = "ctrl+a" })
+rex.bind("cmd+right", "pane.send_key", { key = "ctrl+e" })
+rex.bind("alt+backspace", "pane.send_key", { key = "ctrl+w" })
+rex.bind("alt+delete", "pane.send_key", { key = "alt+d" })
+rex.bind("cmd+backspace", "pane.send_key", { key = "ctrl+u" })
+rex.bind("cmd+delete", "pane.send_key", { key = "ctrl+k" })
