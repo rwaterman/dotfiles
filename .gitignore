@@ -7,6 +7,7 @@
 !.config/emacs
 !.config/zsh
 !.config/ghostty
+!.config/rex
 !.config/oh-my-posh
 .config/ghostty/shaders
 
