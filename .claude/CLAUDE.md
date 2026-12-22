@@ -210,6 +210,6 @@ When a workspace has `CLAUDE.md`, `AGENTS.md`, or `memory/`, use them as context
 
 ## Connectors And External Tools
 
-- Prefer authenticated CLIs, MCP servers, and connectors. When a browser is needed, use one the agent can drive, such as Chrome with Claude in Chrome. On headless machines, use headless Chrome.
+- Prefer authenticated CLIs, MCP servers, and connectors. When a browser is needed, use one the agent can drive, such as Chrome with Claude in Chrome. On headless machines, use headless Chrome. If neither is available, fall back to my primary browser: Safari on macOS, Firefox on other machines.
 - If a connector is unavailable, continue with local files, CLI tools, pasted context, or a clear note about what could not be verified.
 - Do not fabricate access to external systems.
