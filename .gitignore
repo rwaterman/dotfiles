@@ -19,3 +19,6 @@
 # GitHub Copilot (IntelliJ global instructions symlink)
 !.config/github-copilot
 Library/
+
+# Codex writes "don't ask again" approvals here per machine
+.codex/rules/
