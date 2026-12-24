@@ -7,7 +7,10 @@
 # Layout (created on first run):
 #   ~/.config/git-account/profiles/<name>.gitconfig   one file per account
 #   ~/.config/git-account/active.gitconfig            symlink -> active profile
+#   ~/.config/git-account/maps.gitconfig              directory mappings (includeIf)
 #   ~/.gitconfig gets:  [include] path = ~/.config/git-account/active.gitconfig
+#                       [include] path = ~/.config/git-account/maps.gitconfig
+#   Mappings live in maps.gitconfig, so a ~/.gitconfig kept in a dotfiles repo stays unchanged.
 #
 # Written for the bash 3.2 that ships with macOS; also runs on Linux.
 
@@ -18,6 +21,7 @@ VERSION="1.0.0"
 ROOT="${GIT_ACCOUNT_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/git-account}"
 PROFILES="$ROOT/profiles"
 ACTIVE="$ROOT/active.gitconfig"
+MAPS="$ROOT/maps.gitconfig"
 SECTION="gitaccount"            # custom keys in profile files: gitaccount.ghuser, .sshkey, .host
 
 if [ -t 1 ]; then
@@ -105,10 +109,10 @@ confirm() {  # confirm "Question" -> 0 for yes (default yes)
   case "$a" in [Nn]*) return 1 ;; *) return 0 ;; esac
 }
 
-include_present() {
-  local line
+include_present() {  # include_present [path]  (default: the active profile link)
+  local line want="${1:-$ACTIVE}"
   while IFS= read -r line; do
-    [ "$(expand_tilde "$line")" = "$ACTIVE" ] && return 0
+    [ "$(expand_tilde "$line")" = "$want" ] && return 0
   done < <(git config --global --get-all include.path 2>/dev/null || true)
   return 1
 }
@@ -160,10 +164,14 @@ cmd_init() {
     git config --global --add include.path "$(tildify "$ACTIVE")"
     ok "added include of $(tildify "$ACTIVE") to your global git config"
   fi
+  if ! include_present "$MAPS"; then
+    git config --global --add include.path "$(tildify "$MAPS")"
+    ok "added include of $(tildify "$MAPS") to your global git config"
+  fi
 }
 
 ensure_init() {
-  if [ ! -d "$PROFILES" ] || ! include_present; then cmd_init; fi
+  if [ ! -d "$PROFILES" ] || ! include_present || ! include_present "$MAPS"; then cmd_init; fi
 }
 
 cmd_add() {
@@ -311,7 +319,7 @@ cmd_map() {
   abs="$(expand_tilde "$dir")"
   [ -d "$abs" ] || die "no such directory: $dir"
   abs="$(cd "$abs" && pwd -P)"
-  git config --global "includeIf.gitdir:$(tildify "$abs")/.path" "$(tildify "$(profile_file "$name")")"
+  git config --file "$MAPS" "includeIf.gitdir:$(tildify "$abs")/.path" "$(tildify "$(profile_file "$name")")"
   ok "repos under $(tildify "$abs")/ now use '${B}$name${R}' automatically"
 }
 
@@ -321,8 +329,8 @@ cmd_unmap() {
   abs="$(expand_tilde "$dir")"
   if [ -d "$abs" ]; then abs="$(cd "$abs" && pwd -P)"; fi
   abs="${abs%/}"
-  git config --global --unset "includeIf.gitdir:$(tildify "$abs")/.path" 2>/dev/null \
-    || git config --global --unset "includeIf.gitdir:$abs/.path" 2>/dev/null \
+  git config --file "$MAPS" --unset "includeIf.gitdir:$(tildify "$abs")/.path" 2>/dev/null \
+    || git config --file "$MAPS" --unset "includeIf.gitdir:$abs/.path" 2>/dev/null \
     || die "no mapping for $(tildify "$abs")"
   ok "removed mapping for $(tildify "$abs")/"
 }
@@ -336,7 +344,7 @@ print_maps() {
     [ "$any" = 1 ] || printf '\n%s\n' "${B}Directory mappings${R}"
     any=1
     printf '  %-36s -> %s\n' "$dir" "$p"
-  done < <(git config --global --get-regexp '^includeif\.gitdir.*\.path$' 2>/dev/null || true)
+  done < <(git config --file "$MAPS" --get-regexp '^includeif\.gitdir.*\.path$' 2>/dev/null || true)
 }
 
 cmd_list() {

@@ -57,3 +57,4 @@
 	helper = !gh auth git-credential
 [include]
 	path = ~/.config/git-account/active.gitconfig
+	path = ~/.config/git-account/maps.gitconfig

@@ -9,6 +9,7 @@
 !.config/ghostty
 !.config/rex
 !.config/oh-my-posh
+!.config/starship.toml
 .config/ghostty/shaders
 
 .claude/plugins/
