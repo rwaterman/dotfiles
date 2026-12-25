@@ -23,7 +23,7 @@ Primary machine: macOS 27. The same dotfiles also run on Arch and Ubuntu Linux, 
 On macOS:
 
 - Unprefixed `date`, `readlink`, `sed`, `find`, `xargs`, `grep` and `stat` are BSD. Do not use GNU-only flags on them, such as `date -d`, `readlink -f` or `sed -i` without `''`.
-- GNU coreutils, `yq` and `moreutils` are installed via Homebrew. GNU tools carry a `g` prefix, and `gnubin` is kept off PATH. Use them freely in commands you run here: `gtimeout` to bound commands that can hang (network, AWS, database), `gdate -d` and `gdate -u` for date math and UTC conversion, `greadlink -f`, `yq` for YAML, `sponge` to rewrite a file in place, and `ts` to timestamp output.
+- GNU coreutils, `yq` and `sponge` are installed via Homebrew. GNU tools carry a `g` prefix, and `gnubin` is kept off PATH. Use them freely in commands you run here: `gtimeout` to bound commands that can hang (network, AWS, database), `gdate -d` and `gdate -u` for date math and UTC conversion, `greadlink -f`, `yq` for YAML, and `sponge` to rewrite a file in place. The rest of `moreutils`, including `ts`, is absent because it conflicts with GNU `parallel`.
 - Homebrew `curl` comes first on PATH, ahead of the system `/usr/bin/curl`, so modern curl flags are fine.
 
 On Linux:
