@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Provision an Ubuntu (arm64/amd64) machine for these dotfiles, then stow them.
-# Idempotent: re-running skips what is already installed. Needs sudo for the apt step.
+# Idempotent: re-running skips what is already installed. Needs sudo for the apt and login shell steps.
+# GUI pieces (WezTerm, Meslo Nerd Font) install only when a desktop session is installed,
+# or when BOOTSTRAP_GUI=1; set BOOTSTRAP_GUI=0 to skip them. WezTerm needs its own apt repository:
+# https://wezterm.org/install/linux.html
 set -euo pipefail
 
 NVM_VERSION=v0.40.8
@@ -16,9 +19,16 @@ case "$(uname -m)" in
   *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
+# Ubuntu Server also boots to graphical.target, so look for an installed desktop session instead
+if [[ -z "${BOOTSTRAP_GUI:-}" ]]; then
+  [[ -d /usr/share/xsessions || -d /usr/share/wayland-sessions ]] && BOOTSTRAP_GUI=1 || BOOTSTRAP_GUI=0
+fi
+
+packages=(zsh git git-lfs curl unzip build-essential stow tmux fzf ripgrep bat fd-find eza zoxide
+  highlight git-delta gh xclip jq)
+[[ $BOOTSTRAP_GUI == 1 ]] && packages+=(wezterm fontconfig)
 sudo apt-get update
-sudo apt-get install -y zsh git curl unzip build-essential stow tmux fzf ripgrep bat fd-find eza zoxide \
-  highlight git-delta gh xclip jq wezterm
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
 
 # Ubuntu names these batcat/fdfind; the zsh config calls bat/fd
 ln -sf "$(command -v batcat)" "$bin_dir/bat"
@@ -29,9 +39,10 @@ if [[ ! -s "$HOME/.config/nvm/nvm.sh" ]]; then
     | PROFILE=/dev/null NVM_DIR="$HOME/.config/nvm" bash
 fi
 export NVM_DIR="$HOME/.config/nvm"
-. "$NVM_DIR/nvm.sh"
+set +u; . "$NVM_DIR/nvm.sh"
 nvm install --lts
 nvm alias default 'lts/*'
+set -u
 
 [[ -x "$bin_dir/starship" ]] || curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$bin_dir"
 [[ -x "$bin_dir/uv" ]] || curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
@@ -46,7 +57,7 @@ if [[ ! -x "$HOME/.local/nvim/bin/nvim" ]]; then
 fi
 ln -sf "$HOME/.local/nvim/bin/nvim" "$bin_dir/nvim"
 
-if [[ -z "$(fc-list | grep -i 'MesloLGS Nerd Font' || true)" ]]; then
+if [[ $BOOTSTRAP_GUI == 1 && -z "$(fc-list | grep -i 'MesloLGS Nerd Font' || true)" ]]; then
   mkdir -p "$HOME/.local/share/fonts/Meslo"
   curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Meslo.tar.xz \
     | tar -xJf - -C "$HOME/.local/share/fonts/Meslo"
@@ -57,6 +68,6 @@ cd "$dotfiles_dir"
 # Those two files route through the caveman proxy, which is not installed on Linux: keep machine-local copies.
 stow --restow --ignore='\.claude/settings\.json' --ignore='\.codex/config\.toml' .
 
-if [[ "$(basename "$SHELL")" != zsh ]]; then
-  chsh -s "$(command -v zsh)"
+if [[ "$(getent passwd "$USER" | cut -d: -f7)" != */zsh ]]; then
+  sudo chsh -s "$(command -v zsh)" "$USER"
 fi
