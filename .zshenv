@@ -22,8 +22,11 @@ export COLORTERM=truecolor
 export GPG_TTY=$(tty)
 
 # AWS
-export AWS_REGION="us-east-1"
-# export AWS_REGION="us-west-2"
+if [[ $OSTYPE == linux* ]]; then
+  export AWS_REGION="us-west-2"
+else
+  export AWS_REGION="us-east-1"
+fi
 export AWS_PAGER="" # Prevents LLMs from freezing due to AWS built-in pagination
 #
 # TLS: Needed for running some Python tools locally 
@@ -50,9 +53,9 @@ if [[ ${NODE_OPTIONS-} != *max-old-space-size* ]]; then
   unset node_heap_mb
 fi
 
-# PATH
+# PATH: ~/bin holds the stowed bin/ scripts
 typeset -U path
-path=($HOME/.local/bin $path)
+path=($HOME/bin $HOME/.local/bin $path)
 [[ $OSTYPE == darwin* ]] && path=(/opt/homebrew/bin /opt/homebrew/sbin $path)
 # Rust: rustup's env file puts ~/.cargo/bin on PATH; machines without Rust skip it
 [[ -f $HOME/.cargo/env ]] && . "$HOME/.cargo/env"

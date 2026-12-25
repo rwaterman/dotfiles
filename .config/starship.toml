@@ -1,0 +1,84 @@
+"$schema" = "https://starship.rs/config-schema.json"
+
+add_newline = false
+palette = "posh"
+
+format = """
+[\ue0b6](yellow)\
+$username$hostname\
+[\ue0b0](fg:yellow bg:orange)\
+$directory\
+[\ue0b0](fg:orange bg:green)\
+$git_branch$git_status\
+[\ue0b4](fg:green)\
+ $character"""
+
+right_format = "$nodejs$golang$python$cmd_duration$time"
+
+continuation_prompt = "[\ue0b6](yellow)[ > ](fg:black bg:yellow)[\ue0b4](yellow) "
+
+[palettes.posh]
+black = "#262B44"
+blue = "#4B95E9"
+green = "#59C9A5"
+orange = "#F07623"
+red = "#D81E5B"
+white = "#E0DEF4"
+yellow = "#F3AE35"
+
+[username]
+show_always = true
+style_user = "fg:black bg:yellow"
+style_root = "fg:red bg:yellow bold"
+format = "[ $user]($style)"
+
+[hostname]
+ssh_only = false
+ssh_symbol = "\ueb39 "
+style = "fg:black bg:yellow"
+format = "[@$hostname $ssh_symbol]($style)"
+
+[directory]
+style = "fg:white bg:orange"
+format = "[ \uf07c $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = "\ue725 "
+style = "fg:black bg:green"
+format = "[ $symbol$branch(:$remote_branch)]($style)"
+truncation_length = 25
+
+[git_status]
+style = "fg:black bg:green"
+format = "[( $all_status$ahead_behind) ]($style)"
+
+[character]
+success_symbol = "[\u276f](bold blue)"
+error_symbol = "[\u276f](bold red)"
+
+[nodejs]
+symbol = "\ued0d "
+style = "green"
+format = "[$symbol]($style)"
+
+[golang]
+symbol = "\ue627 "
+style = "blue"
+format = "[$symbol]($style)"
+
+[python]
+symbol = "\ue235 "
+style = "yellow"
+format = "[$symbol]($style)"
+
+[cmd_duration]
+style = "white"
+format = "took [$duration](bold blue) "
+
+[time]
+disabled = false
+time_format = "%H:%M:%S"
+style = "bold blue"
+format = "at [$time]($style)"

@@ -9,3 +9,5 @@ README.md
 .agents
 .remember
 .pre-commit-config.yaml
+CODEOWNERS
+\.github

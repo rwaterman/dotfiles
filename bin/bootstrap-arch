@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Provision an Arch Linux machine for these dotfiles, then stow them.
+# Idempotent: re-running skips what is already installed. Needs sudo for the pacman step.
+# GUI pieces (WezTerm, Meslo Nerd Font) install only when the machine boots to a desktop,
+# or when BOOTSTRAP_GUI=1; set BOOTSTRAP_GUI=0 to skip them.
+set -euo pipefail
+
+NVM_VERSION=v0.40.8
+
+dotfiles_dir="$(cd "$(dirname "$0")/.." && pwd)"
+bin_dir="$HOME/.local/bin"
+mkdir -p "$bin_dir" "$HOME/.config/nvm"
+
+if [[ -z "${BOOTSTRAP_GUI:-}" ]]; then
+  [[ "$(systemctl get-default 2>/dev/null)" == graphical.target ]] && BOOTSTRAP_GUI=1 || BOOTSTRAP_GUI=0
+fi
+
+packages=(zsh git git-lfs curl unzip base-devel stow tmux fzf ripgrep bat fd eza zoxide
+  highlight git-delta github-cli xclip jq neovim uv starship)
+[[ $BOOTSTRAP_GUI == 1 ]] && packages+=(wezterm ttf-meslo-nerd)
+sudo pacman -Syu --needed --noconfirm "${packages[@]}"
+
+git lfs install --skip-repo >/dev/null
+
+if [[ ! -s "$HOME/.config/nvm/nvm.sh" ]]; then
+  curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" \
+    | PROFILE=/dev/null NVM_DIR="$HOME/.config/nvm" bash
+fi
+export NVM_DIR="$HOME/.config/nvm"
+set +u; . "$NVM_DIR/nvm.sh"
+nvm install --lts
+nvm alias default 'lts/*'
+set -u
+
+
+cd "$dotfiles_dir"
+# Those two files route through the caveman proxy, which is not installed on Linux: keep machine-local copies.
+stow --restow --ignore='\.claude/settings\.json' --ignore='\.codex/config\.toml' .
+
+if [[ "$(getent passwd "$USER" | cut -d: -f7)" != */zsh ]]; then
+  chsh -s /usr/bin/zsh
+fi

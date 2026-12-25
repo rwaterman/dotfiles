@@ -1,3 +1,9 @@
+# On Linux, SSH logins attach to the tmux session "main", creating it if needed. Detaching logs out; if tmux fails, this shell continues.
+# Skipped inside tmux and Rex panes. Bypass: ssh -t HOST NO_TMUX=1 zsh
+if [[ $OSTYPE == linux* && -o interactive && -t 0 && -t 1 && -n $SSH_TTY && -z $TMUX && -z $REX_BLOCK && -z $NO_TMUX ]] && (( $+commands[tmux] )); then
+  tmux new-session -A -s main && exit
+fi
+
 # Functions and helpers (sourced first: used throughout this file and other modules)
 source "$ZDOTDIR/functions.zsh"
 
