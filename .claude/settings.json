@@ -3,6 +3,7 @@
   "env": {
     "ENABLE_TOOL_SEARCH": "auto",
     "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-5",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787/w/claude",
     "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL": "1",
     "ANTHROPIC_CUSTOM_MODEL_OPTION": "caveman-auto[1m]",
@@ -13,7 +14,7 @@
   "permissions": {
     "defaultMode": "auto"
   },
-  "model": "fable",
+  "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "anthropic-skills:built-in-browser": "off",
@@ -33,15 +34,6 @@
             "type": "command",
             "command": "caveman native-hook claude",
             "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'",
-            "timeout": 5
           }
         ]
       }
@@ -168,31 +160,30 @@
   "enableWorkflows": true,
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": false,
+    "typescript-lsp@claude-plugins-official": true,
     "security-guidance@claude-plugins-official": true,
     "atlassian@claude-plugins-official": true,
     "remember@claude-plugins-official": true,
-    "pagerduty@claude-plugins-official": false,
+    "pagerduty@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
-    "chrome-devtools-mcp@claude-plugins-official": false,
+    "chrome-devtools-mcp@claude-plugins-official": true,
     "cc-plugin-you-should-know@builtin": true,
     "design@synced": false,
     "engineering@synced": false,
     "productivity@synced": false,
     "ponytail@ponytail": true,
     "context7@anthropic-plugin-directory": true,
-    "aikido@claude-plugins-official": false,
-    "frontend-design@anthropic-plugin-directory": false,
-    "ralph-loop@anthropic-plugin-directory": false,
+    "aikido@claude-plugins-official": true,
+    "frontend-design@anthropic-plugin-directory": true,
+    "ralph-loop@anthropic-plugin-directory": true,
     "playwright@anthropic-plugin-directory": true,
     "github@anthropic-plugin-directory": true,
-    "vercel@anthropic-plugin-directory": false,
-    "claude-code-setup@anthropic-plugin-directory": false,
+    "vercel@anthropic-plugin-directory": true,
+    "claude-code-setup@anthropic-plugin-directory": true,
     "mattpocock-skills@claude-plugins-official": true,
-    "code-simplifier@anthropic-plugin-directory": false,
-    "lua-lsp@claude-plugins-official": false,
-    "snowflake-cortex-code@anthropic-plugin-directory": false,
-    "slack@anthropic-plugin-directory": true
+    "code-simplifier@anthropic-plugin-directory": true,
+    "lua-lsp@claude-plugins-official": true,
+    "snowflake-cortex-code@anthropic-plugin-directory": false
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -208,6 +199,7 @@
       }
     }
   },
+  "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5": {
       "effortLevel": "medium"
@@ -219,13 +211,13 @@
       "effortLevel": "high"
     },
     "claude-opus-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "medium"
     },
     "claude-sonnet-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "high"
     },
     "claude-fable-5-2": {
-      "effortLevel": "high",
+      "effortLevel": "xhigh",
       "autoCompactWindow": 600000
     },
     "claude-haiku-5-5": {
@@ -251,7 +243,6 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
-  "editorMode": "vim",
   "switchModelsOnFlag": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
