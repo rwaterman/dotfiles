@@ -1,5 +1,9 @@
 # dotfiles
 
+- [NeoVim](#neovim)
+- [Node.js and Caveman](#nodejs-and-caveman)
+- [Linux](#linux)
+
 ## NeoVim
 
 `.config/nvim` is the default config (in this repo).
@@ -24,6 +28,24 @@ Update tracked submodules from upstream:
 ```sh
 sync-submodules
 ```
+
+## Node.js and Caveman
+
+Interactive zsh uses nvm for Node.js on macOS and Linux. Run `nvm use` in a project with an `.nvmrc`. On macOS, `/opt/homebrew/bin/node` still selects Homebrew Node explicitly.
+
+The stowed `~/bin/caveman` launcher uses the local nvm alias `caveman`. Before deploying these dotfiles, point it at the exact nvm version that already has the CLI. For example, on a machine running the CLI under `v26.15.1`:
+
+```sh
+nvm alias caveman v26.15.1
+```
+
+Until the alias is set, the launcher uses nvm's `default` version. Keep the alias pinned to an exact version so an nvm upgrade can be tested before it takes over. To update Caveman on the pinned runtime, run:
+
+```sh
+(nvm deactivate --silent && nvm use --silent caveman && npm install -g @caveman-ai/cli@latest && caveman update)
+```
+
+To move Caveman to a new Node.js version, install the CLI under that version and verify its binaries with `caveman update` before changing the alias. To run the CLI directly on the candidate version, use `"$NVM_BIN/caveman"`. Keep the previous runtime until `~/bin/caveman --version` works with the new alias.
 
 ## Linux
 

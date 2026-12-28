@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+export NVM_DIR="${NVM_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nvm}"
+if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+  printf 'caveman: nvm is missing from %s\n' "$NVM_DIR" >&2
+  exit 1
+fi
+# shellcheck source=/dev/null
+. "$NVM_DIR/nvm.sh" --no-use || exit 1
+
+runtime=default
+[[ -f "$NVM_DIR/alias/caveman" ]] && runtime=caveman
+node_bin=$(nvm which "$runtime") || exit 1
+if [[ "$node_bin" != "$NVM_DIR"/versions/node/*/bin/node || ! -x "${node_bin%/*}/caveman" ]]; then
+  printf 'caveman: install @caveman-ai/cli under the nvm %s version\n' "$runtime" >&2
+  exit 1
+fi
+
+export PATH="${node_bin%/*}:$PATH"
+exec "${node_bin%/*}/caveman" "$@"

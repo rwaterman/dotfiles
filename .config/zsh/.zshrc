@@ -149,13 +149,19 @@ setopt extended_glob
 # zoxide
 have zoxide && eval "$(zoxide init zsh)"
 
-export NVM_DIR="$HOME/.config/nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
 export HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1
 # /etc/zprofile path_helper moves system dirs ahead of the Homebrew entries set in .zshenv
 is_macos && path=(/opt/homebrew/opt/curl/bin /opt/homebrew/bin /opt/homebrew/sbin $path)
+
+export NVM_DIR="$XDG_CONFIG_HOME/nvm"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  # nvm can replace an inherited version in place, leaving it behind Homebrew.
+  path=("${(@)path:#"$NVM_DIR"/versions/node/*/bin}")
+  [[ ${NVM_BIN-} == "$NVM_DIR"/versions/node/*/bin && -x "$NVM_BIN/node" ]] && path=("$NVM_BIN" $path)
+  . "$NVM_DIR/nvm.sh"
+  [[ -s "$NVM_DIR/bash_completion" ]] && . "$NVM_DIR/bash_completion"
+fi
+path=("$HOME/bin" $path)
 
 # Python / pyenv: initialised after the Homebrew PATH line above so pyenv shims win over Homebrew's python
 export PYTHON_CONFIGURE_OPTS="--enable-shared --enable-optimizations --with-lto"
