@@ -28,6 +28,9 @@ else
   export AWS_REGION="us-east-1"
 fi
 export AWS_PAGER="" # Prevents LLMs from freezing due to AWS built-in pagination
+
+# Man pages: render through bat while preserving the system formatter output
+export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 #
 # TLS: Needed for running some Python tools locally 
 [[ -f /etc/ssl/cert.pem ]] && export SSL_CERT_FILE="/etc/ssl/cert.pem"
@@ -45,9 +48,13 @@ unset aikido_ca
 # Raise that limit to 1/8 of RAM (16 GB on a 128 GB machine). Machines with 32 GB or less keep the default.
 if [[ ${NODE_OPTIONS-} != *max-old-space-size* ]]; then
   if [[ $OSTYPE == darwin* ]]; then
-    node_heap_mb=$(( $(sysctl -n hw.memsize) / 8388608 ))
+    node_memory_bytes=$(sysctl -n hw.memsize 2>/dev/null) || node_memory_bytes=0
+    [[ $node_memory_bytes == <-> ]] || node_memory_bytes=0
+    node_heap_mb=$(( node_memory_bytes / 8388608 ))
   else
-    node_heap_mb=$(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 8192 ))
+    node_memory_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+    [[ $node_memory_kb == <-> ]] || node_memory_kb=0
+    node_heap_mb=$(( node_memory_kb / 8192 ))
   fi
   (( node_heap_mb > 4096 )) && export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=$node_heap_mb"
   unset node_heap_mb
