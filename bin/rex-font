@@ -1,9 +1,8 @@
 #!/bin/sh
 # Rex keeps its font in macOS preferences; init.lua cannot set it.
-# Lilex is Zed's editor font. 5% extra line height matches Meslo LGM DZ rows.
 set -eu
 
-defaults write com.superlogical.rex Workspace.terminalFontName -string "Lilex"
-defaults write com.superlogical.rex Workspace.terminalFallbackFontNames -array "MesloLGMDZ Nerd Font Mono"
+defaults write com.superlogical.rex Workspace.terminalFontName -string "MesloLGMDZ Nerd Font Mono"
+defaults write com.superlogical.rex Workspace.terminalFallbackFontNames -array "Lilex"
 defaults write com.superlogical.rex Workspace.terminalFontPointSize -float 14
-defaults write com.superlogical.rex Workspace.terminalCellHeightPercent -float 5
+defaults write com.superlogical.rex Workspace.terminalCellHeightPercent -float 0
