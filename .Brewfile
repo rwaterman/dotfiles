@@ -76,6 +76,7 @@ brew "hashicorp/tap/terraform", trusted: true
 cask "backblaze"
 cask "cleanshot"
 cask "firefox@developer-edition"
+cask "font-lilex"
 cask "font-meslo-lg-nerd-font"
 cask "google-chrome"
 cask "inkscape"
