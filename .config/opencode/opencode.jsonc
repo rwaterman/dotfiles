@@ -1,0 +1,93 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "omlx/Qwen4-35B-A3B-oQ8e-mtp",
+  "providers": {
+    "ajax": {
+      "name": "Ajax (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "Ajax-9B": {
+          "name": "Ajax 9B 8-bit",
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        }
+      }
+    },
+    "omlx": {
+      "name": "oMLX (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8000/v1"
+      },
+      "models": {
+        "Qwen4-35B-A3B-oQ8e-mtp": {
+          "name": "Qwen4 35B A3B 8-bit",
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        },
+        "Qwen3.8-Flash-Next-oQ4h-mtp": {
+          "name": "Qwen3.8 Flash-Next 4-bit",
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        }
+      }
+    },
+    "openai": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:8787/w/opencode/openai/v1"
+      },
+      "models": {
+        "caveman-auto": {
+          "name": "Auto",
+          "reasoning": true,
+          "tool_call": true,
+          "attachment": true,
+          "limit": {
+            "context": 872000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "anthropic": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:8787/w/opencode/anthropic/v1"
+      },
+      "models": {
+        "caveman-auto": {
+          "name": "Auto",
+          "reasoning": true,
+          "tool_call": true,
+          "attachment": true,
+          "limit": {
+            "context": 1000000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "opencode-go": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:8787/w/opencode/compat/opencode-go/v1"
+      }
+    }
+  },
+  "mcp": {
+    "caveman": {
+      "type": "local",
+      "command": [
+        "{env:HOME}/.caveman/bin/caveman-mcp"
+      ],
+      "enabled": true
+    }
+  }
+}
