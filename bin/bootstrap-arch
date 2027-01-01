@@ -34,8 +34,9 @@ set -u
 
 
 cd "$dotfiles_dir"
-# Those two files route through the caveman proxy, which is not installed on Linux: keep machine-local copies.
-stow --restow --ignore='\.claude/settings\.json' --ignore='\.codex/config\.toml' .
+# The Claude and Codex files route through the caveman proxy, which is not installed on Linux: keep machine-local copies.
+# The OpenCode and Pi configs point at model servers that only run on macOS.
+stow --restow --ignore='\.claude/settings\.json' --ignore='\.codex/config\.toml' --ignore='\.config/opencode' --ignore='\.pi' .
 
 if [[ "$(getent passwd "$USER" | cut -d: -f7)" != */zsh ]]; then
   chsh -s /usr/bin/zsh

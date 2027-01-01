@@ -1,0 +1,22 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "ajax": {
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        { "id": "Ajax-9B", "name": "Ajax 9B 8-bit", "contextWindow": 262144, "maxTokens": 32768 }
+      ]
+    },
+    "omlx": {
+      "baseUrl": "http://127.0.0.1:8000/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        { "id": "Qwen4-35B-A3B-oQ8e-mtp", "name": "Qwen4 35B A3B 8-bit", "contextWindow": 262144, "maxTokens": 32768 },
+        { "id": "Qwen3.8-Flash-Next-oQ4h-mtp", "name": "Qwen3.8 Flash-Next 4-bit", "contextWindow": 262144, "maxTokens": 32768 }
+      ]
+    }
+  }
+}

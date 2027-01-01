@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$HOME/models/Ajax-9B-MLX-8bit"
+exec "$HOME/models/ajax-venv/bin/python" serve_ajax.py \
+  --model . --adapter-path ajax-adapter \
+  --draft-model . --draft-kind mtp --draft-block-size 3 \
+  --host 127.0.0.1 --port 8080
